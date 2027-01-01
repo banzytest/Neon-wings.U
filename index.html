@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050008">
+<title>NEON WINGS</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+body {
+  background: #050008;
+  color: #ff45a8;
+  font-family: Arial, sans-serif;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.title {
+  position: absolute;
+  top: 11%;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(24px, 7vw, 42px);
+  letter-spacing: 7px;
+  color: #ff65bd;
+  text-shadow:
+    0 0 8px #ff168d,
+    0 0 20px #ff168d,
+    0 0 45px #ff168d;
+  animation: glow 2s infinite alternate;
+  z-index: 2;
+}
+.subtitle {
+  position: absolute;
+  bottom: 10%;
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: #c94b91;
+  opacity: .8;
+}
+.hint {
+  position: absolute;
+  bottom: 5%;
+  width: 100%;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #a64b82;
+}
+@keyframes glow {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="title">ЛУЧШИЙ БОСС</div>
+<canvas id="wings"></canvas>
+<div class="subtitle">NEON WINGS</div>
+<div class="hint">TOUCH THE WINGS</div>
+<script>
+const canvas = document.getElementById("wings");
+const ctx = canvas.getContext("2d");
+let W, H, cx, cy;
+let particles = [];
+let sparks = [];
+let burst = 0;
+let start = performance.now();
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth;
+  H = innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx = W / 2;
+  cy = H / 2;
+  createWings();
+}
+window.addEventListener("resize", resize);
+function random(min, max) {
+  return Math.random() * (max - min) + min;
+}
+// Создаём перья из цифр
+function createFeather(side, index, total) {
+  const feathers = [];
+  const spread = index / total;
+  const length = 65 + spread * 115;
+  const angle = -0.15 - spread * 1.05;
+  const rootX = 0;
+  const rootY = spread * 65 - 20;
+  const tipX = Math.cos(angle) * length;
+  const tipY = Math.sin(angle) * length - 10;
+  const count = Math.floor(length * 1.15);
+  for (let i = 0; i < count; i++) {
+    const t = Math.random() * 0.96 + 0.02;
+    const x = rootX + (tipX - rootX) * t;
+    const y = rootY + (tipY - rootY) * t;
+    const width = Math.sin(t * Math.PI) *
+                  (8 + 14 * (1 - spread));
+    const offset = random(-width, width);
+    const curve = Math.sin(t * Math.PI) * 13;
+    feathers.push({
+      x: x + offset,
+      y: y + curve,
+      angle: angle + random(-0.2, 0.2),
+      digit: Math.random() > .5 ? "0" : "1",
+      size: random(8, 15),
+      alpha: random(.45, 1),
+      phase: random(0, 6.28),
+      speed: random(.5, 2)
+    });
+  }
+  return feathers;
+}
+function createWings() {
+  particles = [];
+  for (let side of [-1, 1]) {
+    // Основные длинные перья
+    for (let i = 0; i < 17; i++) {
+      const feather = createFeather(side, i, 17);
+      feather.forEach(p => {
+        p.side = side;
+        particles.push(p);
+      });
+    }
+    // Дополнительные короткие перья
+    for (let i = 0; i < 12; i++) {
+      const spread = i / 12;
+      for (let j = 0; j < 65; j++) {
+        const t = Math.random();
+        const x = 20 + spread * 100 + random(-12, 12);
+        const y = -20 - t * 100 + random(-12, 12);
+        particles.push({
+          x, y,
+          side,
+          angle: random(-1, 1),
+          digit: Math.random() > .5 ? "0" : "1",
+          size: random(7, 13),
+          alpha: random(.4, .95),
+          phase: random(0, 6.28),
+          speed: random(.5, 2)
+        });
+      }
+    }
+  }
+}
+function drawWing(time) {
+  const opening = Math.min(1, (time - start) / 2200);
+  const spread = 0.35 + opening * 0.65;
+  particles.forEach(p => {
+    const pulse = Math.sin(time * .001 * p.speed + p.phase);
+    const drift = Math.sin(
+      time * .0007 + p.phase
+    ) * 2;
+    let x = cx + p.x * p.side * spread;
+    let y = cy + p.y + drift;
+    // Эффект разлёта цифр
+    if (burst > 0) {
+      const distance = burst * 90;
+      x += p.side * distance * (Math.abs(p.x) / 180 + .3);
+      y += Math.sin(p.phase) * distance;
+    }
+    const alpha = p.alpha * (0.72 + pulse * .25);
+    const color = Math.random() > .96 ? "#ffb5df" : "#ff299b";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(p.angle * p.side);
+    ctx.font = `bold ${p.size}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#ff168d";
+    ctx.shadowBlur = 9 + pulse * 8;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.fillText(p.digit, 0, 0);
+    ctx.restore();
+  });
+}
+function createSparks() {
+  sparks = [];
+  for (let i = 0; i < 65; i++) {
+    sparks.push({
+      x: random(0, W),
+      y: random(0, H),
+      size: random(1, 3),
+      phase: random(0, 6.28)
+    });
+  }
+}
+function drawSparks(time) {
+  sparks.forEach(s => {
+    const alpha = .3 + Math.sin(time * .002 + s.phase) * .3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,80,180,${alpha})`;
+    ctx.shadowColor = "#ff168d";
+    ctx.shadowBlur = 12;
+    ctx.fill();
+  });
+}
+function animate(time) {
+  ctx.clearRect(0, 0, W, H);
+  drawSparks(time);
+  drawWing(time);
+  burst *= .94;
+  if (burst < .005) burst = 0;
+  requestAnimationFrame(animate);
+}
+canvas.addEventListener("pointerdown", () => {
+  burst = 1;
+});
+resize();
+createSparks();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
